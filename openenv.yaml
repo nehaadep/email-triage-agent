@@ -1,0 +1,118 @@
+name: email-triage
+version: "0.1.0"
+description: >
+  A real-world corporate email triage environment where AI agents must
+  classify, prioritize, route, and respond to a realistic inbox.
+  Tasks range from straightforward (5 clear-signal emails) to highly
+  nuanced (20 high-stakes emails requiring legal, security, and HR judgment).
+
+author: The-Triad
+license: MIT
+tags:
+  - openenv
+  - email
+  - triage
+  - classification
+  - routing
+  - real-world
+  - nlp
+
+tasks:
+  - id: easy
+    description: "5 emails with clear priority and category signals"
+    difficulty: easy
+    max_steps: 15
+    reward_range: [-1.0, 1.0]
+    expected_score_range: [0.70, 0.95]
+
+  - id: medium
+    description: "12 emails with mixed signals and some ambiguity"
+    difficulty: medium
+    max_steps: 30
+    reward_range: [-1.0, 1.0]
+    expected_score_range: [0.50, 0.80]
+
+  - id: hard
+    description: "20 high-stakes emails requiring nuanced legal/technical/HR judgment"
+    difficulty: hard
+    max_steps: 50
+    reward_range: [-1.0, 1.0]
+    expected_score_range: [0.35, 0.70]
+
+observation_space:
+  type: object
+  description: >
+    Structured observation containing the current inbox (list of Email objects),
+    previously processed decisions, budget remaining, and elapsed time.
+  fields:
+    - name: task_id
+      type: string
+    - name: step
+      type: integer
+    - name: inbox
+      type: array
+      items: Email
+    - name: processed
+      type: array
+      items: TriageRecord
+    - name: backlog_size
+      type: integer
+    - name: elapsed_seconds
+      type: float
+    - name: budget_remaining
+      type: integer
+
+action_space:
+  type: object
+  description: >
+    One action per step: classify, route, respond, archive, or escalate.
+  fields:
+    - name: action_type
+      type: enum
+      values: [classify, route, respond, archive, escalate]
+    - name: email_id
+      type: string
+    - name: decision
+      type: TriageDecision
+      required_for: [classify, route]
+    - name: escalation_reason
+      type: string
+      required_for: [escalate]
+    - name: reply_text
+      type: string
+      required_for: [respond]
+
+reward:
+  type: shaped
+  range: [-1.0, 1.0]
+  signals:
+    - correct_priority: +0.15
+    - close_priority: +0.075
+    - wrong_priority: -0.05
+    - correct_category: +0.10
+    - correct_routing: +0.10
+    - partial_routing: +0.05
+    - complete_triage_bonus: +0.05
+    - correct_archive: +0.15
+    - correct_escalation: +0.20
+    - wrong_escalation: -0.20
+    - repeat_action: -0.10
+
+baseline_scores:
+  model: llama3-70b-8192
+  provider: groq
+  easy:    0.82
+  medium:  0.61
+  hard:    0.43
+  average: 0.62
+
+api:
+  reset: "POST /reset"
+  step:  "POST /step"
+  state: "GET  /state"
+  score: "GET  /score"
+
+docker:
+  image: openenv-email-triage
+  port: 7860
+  start_command: "uvicorn openenv_browser.server:app --host 0.0.0.0 --port 7860"
