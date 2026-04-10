@@ -70,6 +70,11 @@ class StepRequest(BaseModel):
 
 # ── Routes ────────────────────────────────────────────────────────────────────
 
+@app.get("/", tags=["system"])
+def root() -> Dict[str, str]:
+    """Root endpoint for automated pings to verify the app is live."""
+    return {"status": "ok", "message": "OpenEnv Email Triage is live. Visit /docs for the API."}
+
 @app.get("/health", tags=["system"])
 def health() -> Dict[str, str]:
     """Liveness probe."""
